@@ -1,0 +1,176 @@
+#compdef wn
+
+# Completion for wn(1), the WordNet command-line interface.
+#
+#   wn <word> <TAB>   search types valid for <word>, grouped by part of speech
+#                     (derived from `wn <word>`), plus display modifiers
+#   wn <word> -n<TAB> sense numbers of <word>, grouped by part of speech
+#                     (derived from `wn <word> -over`)
+#   wn <TAB>          words from the WordNet index files, or -l
+#
+# Groups are tagged modifiers, {noun,verb,adj,adv}-searches, searches (the
+# full list, used when wn knows nothing about <word>) and
+# {noun,verb,adj,adv}-senses. To see them as separate headed lists:
+#
+#   zstyle ':completion:*' group-name ''
+#   zstyle ':completion:*:descriptions' format '%F{yellow}-- %d --%f'
+#   zstyle ':completion:*:*:wn:*' group-order \
+#     noun-searches verb-searches adj-searches adv-searches modifiers \
+#     noun-senses verb-senses adj-senses adv-senses
+#
+# errreturn is deliberately not set: options are dynamically scoped, and
+# compsys helpers (_setup, _description, ...) end on tests that return 1.
+
+_wn_words() {
+  emulate -L zsh
+  setopt extendedglob pipefail
+  zmodload -F zsh/mapfile p:mapfile
+
+  local dictdir=${WNSEARCHDIR:-${WNHOME:-/usr/local/WordNet-3.0}/dict}
+  local -a entries
+  local index
+
+  if ( (( ! $+_wn_words_cache )) || _cache_invalid wn-words ) && ! _retrieve_cache wn-words; then
+    for index in $dictdir/index.(noun|verb|adj|adv)(N); do
+      entries+=( ${${(M)${(f)mapfile[$index]}:#[^ ]*}%% *} )
+    done
+    typeset -gaU _wn_words_cache=( $entries )
+    _store_cache wn-words _wn_words_cache
+  fi
+
+  _wanted words expl 'search word' compadd -a _wn_words_cache
+}
+
+_wn_senses() {
+  emulate -L zsh
+  setopt extendedglob pipefail
+
+  local word=$1
+
+  # `wn <word> -over` lists every sense per part of speech:
+  #
+  #   Overview of noun dog
+  #   ...
+  #   1. (42) dog, domestic dog, Canis familiaris -- (a member of ...)
+  #   2. frump, dog -- (a dull unattractive unpleasant girl or woman; ...)
+  local -a overview=( ${(f)"$(_call_program senses $words[1] $word -over 2>/dev/null)"} )
+  local -a poses
+  local -A by_pos
+  local line pos
+  for line in $overview; do
+    if [[ $line =~ '^Overview of (noun|verb|adj|adv) ' ]]; then
+      pos=$match[1]
+      poses+=( $pos )
+    elif [[ -n $pos && $line =~ '^([0-9]+)\. (\([0-9]+\) )?(.*) -- \((.*)\)$' ]]; then
+      by_pos[$pos]+="$match[1]:$match[3] -- $match[4]"$'\n'
+    fi
+  done
+  (( $#poses )) || { _message "no senses for ${(q)word}"; return 1 }
+
+  compset -P -n
+  local -a group
+  local ret=1
+  _tags ${poses/%/-senses}
+  while _tags; do
+    for pos in $poses; do
+      group=( ${(f)by_pos[$pos]} )
+      _requested $pos-senses && _describe -t $pos-senses "$pos sense" group && ret=0
+    done
+    (( ret )) || break
+  done
+  return ret
+}
+
+_wn_searches() {
+  emulate -L zsh
+  setopt extendedglob pipefail
+
+  local word=$1
+  [[ $words[CURRENT] = -n* ]] && { _wn_senses $word; return }
+
+  local -a used=( ${(M)words[3,-1]:#-*} )
+  local exclude="(${(j:|:)used}):*"
+
+  local -a modifiers=(
+    '-h:display help text before search output'
+    '-g:display gloss'
+    '-l:display license and copyright notice'
+    '-a:display lexicographer file information'
+    '-o:display synset offset'
+    '-s:display sense numbers in synsets'
+  )
+  local -a sense=( '-n:search only sense number #' )
+  modifiers=( ${modifiers:#${~exclude}} )
+
+  # `wn <word>` prints, per part of speech, exactly the searches that have
+  # data for that word:
+  #
+  #   Information available for noun dog
+  #   	-hypen		Hypernyms
+  #   	-hypon, -treen	Hyponyms & Hyponym Tree
+  local -a info=( ${(f)"$(_call_program searches $words[1] $word 2>/dev/null)"} )
+  local -a poses
+  local -A by_pos
+  local line pos option description
+  for line in $info; do
+    if [[ $line =~ '^Information available for (noun|verb|adj|adv) ' ]]; then
+      pos=$match[1]
+      poses+=( $pos )
+    elif [[ -n $pos && $line =~ $'^\t(-[a-z]+)(, (-[a-z]+))?\t+(.*)$' ]]; then
+      description=$match[4]
+      for option in $match[1] $match[3]; do
+        [[ -n $option ]] && by_pos[$pos]+="$option:$description"$'\n'
+      done
+    fi
+  done
+
+  # Nothing known about <word> (or no database): fall back to the full table
+  # from the usage text, expanding -ants{n|v|a|r} into -antsn -antsv ...
+  local -a searches
+  if (( $#poses == 0 )); then
+    local -a usage=( ${(f)"$(_call_program usage $words[1] 2>/dev/null)"} )
+    local stem letters
+    for line in ${(M)${usage[$usage[(i)searchtype is*],-1]}:#$'\t-'*}; do
+      description=${line##*$'\t'}
+      for option in ${(s:, :)${${line#$'\t'}%%$'\t'*}}; do
+        if [[ $option =~ '^(-[a-z]+)\{([a-z|]+)\}$' ]]; then
+          stem=$match[1]
+          for letters in ${(s:|:)match[2]}; searches+=( "$stem$letters:$description" )
+        else
+          searches+=( "$option:$description" )
+        fi
+      done
+    done
+    searches=( ${searches:#${~exclude}} )
+  fi
+
+  local -a group
+  local ret=1
+  _tags modifiers ${poses/%/-searches} searches
+  while _tags; do
+    _requested modifiers && _describe -t modifiers 'display modifier' modifiers -- sense -S '' && ret=0
+    for pos in $poses; do
+      group=( ${${(f)by_pos[$pos]}:#${~exclude}} )
+      _requested $pos-searches && _describe -t $pos-searches "$pos search" group && ret=0
+    done
+    _requested searches && _describe -t searches 'search type' searches && ret=0
+    (( ret )) || break
+  done
+  return ret
+}
+
+_wn() {
+  emulate -L zsh
+  setopt extendedglob pipefail
+
+  if (( CURRENT == 2 )); then
+    _alternative \
+      'words:search word:_wn_words' \
+      'options:option:((-l:display\ license\ and\ copyright\ notice))'
+  else
+    _wn_searches $words[2]
+  fi
+}
+
+_wn "$@"
+
