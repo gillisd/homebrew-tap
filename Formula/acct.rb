@@ -27,6 +27,9 @@ class Acct < Formula
 
     system "./configure", *std_configure_args, "--disable-dependency-tracking"
     system "make", "install"
+
+    # util-linux provides `last` on Linux; drop acct's copy so both link (as Fedora and Debian do).
+    rm [bin/"last", man1/"last.1"]
   end
 
   test do

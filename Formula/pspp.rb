@@ -24,6 +24,10 @@ class Pspp < Formula
     depends_on "gettext"
   end
 
+  on_linux do
+    depends_on "gettext" => :build # msgfmt, xgettext
+  end
+
   def install
     automake_version = Formula["automake"].version.major_minor
     # Replace outdated config.guess (2018) that may not recognize modern archs

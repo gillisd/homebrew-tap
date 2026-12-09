@@ -28,6 +28,13 @@ class Sharutils < Formula
     # default). Modern GCC defaults to -fno-common, causing linker errors.
     ENV.append "CFLAGS", "-fcommon"
 
+    # Bundled gnulib (2015) probes glibc internals removed in glibc 2.28; apply the
+    # Linux From Scratch fix so fseeko.c and friends recognise modern glibc.
+    if OS.linux?
+      inreplace %w[lib/fflush.c lib/fpurge.c lib/freading.c lib/fseeko.c], "IO_ftrylockfile", "IO_EOF_SEEN"
+      File.open("lib/stdio-impl.h", "a") { |f| f.puts "#define _IO_IN_BACKUP 0x100" }
+    end
+
     system "./configure", *std_configure_args, "--disable-dependency-tracking"
     system "make", "install"
   end

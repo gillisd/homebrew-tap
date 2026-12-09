@@ -8,7 +8,7 @@ class Dap < Formula
 
   depends_on "automake" => :build
   depends_on "help2man" => :build
-  depends_on "texinfo" => :test
+  depends_on "texinfo" => [:build, :test] # makeinfo builds the info manual
 
   def install
     # Replace outdated config.guess/config.sub (2012) that don't recognize modern archs
