@@ -1,12 +1,13 @@
 class Pspp < Formula
   desc "Free replacement for SPSS, a statistical analysis program"
   homepage "https://www.gnu.org/software/pspp/"
-  url "https://ftpmirror.gnu.org/gnu/pspp/pspp-2.0.1.tar.gz"
-  mirror "https://ftp.gnu.org/gnu/pspp/pspp-2.0.1.tar.gz"
-  sha256 "8edbb0f09e8cf8010cad9e0559e0230d7fc5aae4721c756c350554df33024c00"
+  url "https://ftpmirror.gnu.org/gnu/pspp/pspp-2.1.4.tar.gz"
+  mirror "https://ftp.gnu.org/gnu/pspp/pspp-2.1.4.tar.gz"
+  sha256 "b23e7a29127c9aa417438579ff561163be9458923f40a16a7c8fee9cf957cebb"
   license "GPL-3.0-or-later"
 
   depends_on "automake" => :build
+  depends_on "pkgconf" => :build
   depends_on "python@3.13" => :build
   depends_on "texinfo" => :build
 
@@ -21,6 +22,10 @@ class Pspp < Formula
 
   on_macos do
     depends_on "gettext"
+  end
+
+  on_linux do
+    depends_on "gettext" => :build # msgfmt, xgettext
   end
 
   def install

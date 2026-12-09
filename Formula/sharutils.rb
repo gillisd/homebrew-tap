@@ -7,6 +7,7 @@ class Sharutils < Formula
   license "GPL-3.0-or-later"
 
   depends_on "automake" => :build
+  depends_on "texinfo" => :test
 
   on_macos do
     depends_on "gettext"
@@ -14,8 +15,9 @@ class Sharutils < Formula
 
   def install
     # Replace outdated config.guess/config.sub (2013) that may not recognize modern archs
+    automake_version = Formula["automake"].version.major_minor
     %w[config.guess config.sub].each do |fn|
-      am_dir = Formula["automake"].opt_share/"automake-#{Formula["automake"].version.major_minor}"
+      am_dir = Formula["automake"].opt_share/"automake-#{automake_version}"
       cp am_dir/fn, fn
     end
 
@@ -25,6 +27,13 @@ class Sharutils < Formula
     # Old code has duplicate global definitions that worked with -fcommon (GCC <10
     # default). Modern GCC defaults to -fno-common, causing linker errors.
     ENV.append "CFLAGS", "-fcommon"
+
+    # Bundled gnulib (2015) probes glibc internals removed in glibc 2.28; apply the
+    # Linux From Scratch fix so fseeko.c and friends recognise modern glibc.
+    if OS.linux?
+      inreplace %w[lib/fflush.c lib/fpurge.c lib/freading.c lib/fseeko.c], "IO_ftrylockfile", "IO_EOF_SEEN"
+      File.open("lib/stdio-impl.h", "a") { |f| f.puts "#define _IO_IN_BACKUP 0x100" }
+    end
 
     system "./configure", *std_configure_args, "--disable-dependency-tracking"
     system "make", "install"
@@ -45,7 +54,7 @@ class Sharutils < Formula
     assert_match "begin ", encoded
 
     # Info page must be registered in the info directory
-    dir_content = (HOMEBREW_PREFIX/"share/info/dir").read
-    assert_match "Shar utilities", dir_content
+    info.glob("*.info").each { |page| system formula_opt_bin("texinfo")/"install-info", page, testpath/"dir" }
+    assert_match "Shar utilities", (testpath/"dir").read
   end
 end

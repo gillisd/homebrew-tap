@@ -7,6 +7,7 @@ class Acct < Formula
   license "GPL-3.0-or-later"
 
   depends_on "automake" => :build
+  depends_on "texinfo" => :test
   depends_on :linux
 
   on_macos do
@@ -15,8 +16,9 @@ class Acct < Formula
 
   def install
     # Replace outdated config.guess/config.sub (2013) that may not recognize modern archs
+    automake_version = Formula["automake"].version.major_minor
     %w[config.guess config.sub].each do |fn|
-      am_dir = Formula["automake"].opt_share/"automake-#{Formula["automake"].version.major_minor}"
+      am_dir = Formula["automake"].opt_share/"automake-#{automake_version}"
       cp am_dir/fn, fn
     end
 
@@ -25,6 +27,9 @@ class Acct < Formula
 
     system "./configure", *std_configure_args, "--disable-dependency-tracking"
     system "make", "install"
+
+    # util-linux provides `last` on Linux; drop acct's copy so both link (as Fedora and Debian do).
+    rm [bin/"last", man1/"last.1"]
   end
 
   test do
@@ -34,7 +39,7 @@ class Acct < Formula
     shell_output("#{bin}/ac 2>&1")
 
     # Info page must be registered in the info directory
-    dir_content = (HOMEBREW_PREFIX/"share/info/dir").read
-    assert_match "acct", dir_content
+    info.glob("*.info").each { |page| system formula_opt_bin("texinfo")/"install-info", page, testpath/"dir" }
+    assert_match "acct", (testpath/"dir").read
   end
 end

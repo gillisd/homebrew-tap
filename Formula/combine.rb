@@ -8,6 +8,7 @@ class Combine < Formula
 
   depends_on "automake" => :build
   depends_on "help2man" => :build
+  depends_on "texinfo" => :test
 
   on_macos do
     depends_on "gettext"
@@ -17,8 +18,9 @@ class Combine < Formula
     # The tarball's config.guess (2003) predates aarch64. We cannot use
     # autoreconf here because AM_GNU_GETTEXT in configure.ac would invoke
     # autopoint, which is not available. Copy fresh files from automake.
+    automake_version = Formula["automake"].version.major_minor
     %w[config.guess config.sub].each do |fn|
-      am_dir = Formula["automake"].opt_share/"automake-#{Formula["automake"].version.major_minor}"
+      am_dir = Formula["automake"].opt_share/"automake-#{automake_version}"
       cp am_dir/fn, fn
     end
 
@@ -63,6 +65,7 @@ class Combine < Formula
     refute_match "beta", output
 
     # Info page must be registered in the info directory.
-    assert_match "* combine: (combine).", (HOMEBREW_PREFIX/"share/info/dir").read
+    info.glob("*.info").each { |page| system formula_opt_bin("texinfo")/"install-info", page, testpath/"dir" }
+    assert_match "* combine: (combine).", (testpath/"dir").read
   end
 end

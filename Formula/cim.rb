@@ -7,11 +7,13 @@ class Cim < Formula
   license "GPL-2.0-or-later"
 
   depends_on "automake" => :build
+  depends_on "texinfo" => :test
 
   def install
     # Replace outdated config.guess/config.sub (2013) that may not recognize modern archs
+    automake_version = Formula["automake"].version.major_minor
     %w[config.guess config.sub].each do |fn|
-      am_dir = Formula["automake"].opt_share/"automake-#{Formula["automake"].version.major_minor}"
+      am_dir = Formula["automake"].opt_share/"automake-#{automake_version}"
       cp am_dir/fn, fn
     end
 
@@ -28,6 +30,10 @@ class Cim < Formula
     %w[lib/simset.c lib/simulation.c].each do |f|
       inreplace f, "../../lib/cim.h", "cim.h"
     end
+
+    # Old libtool links dylibs with -flat_namespace on macOS
+    inreplace "configure", "${wl}-flat_namespace ${wl}-undefined ${wl}suppress",
+                           "${wl}-undefined ${wl}dynamic_lookup"
 
     system "./configure", *std_configure_args, "--disable-dependency-tracking"
     system "make", "install"
@@ -48,7 +54,7 @@ class Cim < Formula
     assert_match "Hello from Simula", output
 
     # Info page must be registered in the info directory
-    dir_content = (HOMEBREW_PREFIX/"share/info/dir").read
-    assert_match "cim", dir_content
+    info.glob("*.info").each { |page| system formula_opt_bin("texinfo")/"install-info", page, testpath/"dir" }
+    assert_match "cim", (testpath/"dir").read
   end
 end

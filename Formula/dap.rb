@@ -8,11 +8,13 @@ class Dap < Formula
 
   depends_on "automake" => :build
   depends_on "help2man" => :build
+  depends_on "texinfo" => [:build, :test] # makeinfo builds the info manual
 
   def install
     # Replace outdated config.guess/config.sub (2012) that don't recognize modern archs
+    automake_version = Formula["automake"].version.major_minor
     %w[config.guess config.sub].each do |fn|
-      am_dir = Formula["automake"].opt_share/"automake-#{Formula["automake"].version.major_minor}"
+      am_dir = Formula["automake"].opt_share/"automake-#{automake_version}"
       cp am_dir/fn, "build-aux/#{fn}"
     end
 
@@ -42,7 +44,7 @@ class Dap < Formula
     system "#{bin}/dappp", testpath/"test.c"
 
     # Info page must be registered in the info directory
-    dir_content = (HOMEBREW_PREFIX/"share/info/dir").read
-    assert_match "Dap", dir_content
+    info.glob("*.info").each { |page| system formula_opt_bin("texinfo")/"install-info", page, testpath/"dir" }
+    assert_match "Dap", (testpath/"dir").read
   end
 end
