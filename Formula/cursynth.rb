@@ -42,6 +42,9 @@ class Cursynth < Formula
       File.write("doc/fdl.texi", "@c GNU Free Documentation License\n")
     end
 
+    # wave.h uses size_t and rand without including their headers; libc++ does not pull them in.
+    inreplace "mopo/src/wave.h", "#include <cmath>", "#include <cmath>\n#include <cstddef>\n#include <cstdlib>"
+
     system "./configure", *std_configure_args,
                           "--disable-dependency-tracking",
                           "--disable-silent-rules"

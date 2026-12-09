@@ -7,6 +7,7 @@ class Sharutils < Formula
   license "GPL-3.0-or-later"
 
   depends_on "automake" => :build
+  depends_on "texinfo" => :test
 
   on_macos do
     depends_on "gettext"
@@ -46,7 +47,7 @@ class Sharutils < Formula
     assert_match "begin ", encoded
 
     # Info page must be registered in the info directory
-    dir_content = (HOMEBREW_PREFIX/"share/info/dir").read
-    assert_match "Shar utilities", dir_content
+    info.glob("*.info").each { |page| system formula_opt_bin("texinfo")/"install-info", page, testpath/"dir" }
+    assert_match "Shar utilities", (testpath/"dir").read
   end
 end

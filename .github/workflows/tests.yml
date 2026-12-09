@@ -16,6 +16,8 @@ defaults:
 jobs:
   test-bot:
     strategy:
+      # Let every platform finish, so one failure doesn't hide the others' results.
+      fail-fast: false
       matrix:
         os: [ macos-26, xcode-27 ]
         include:
@@ -63,10 +65,40 @@ jobs:
           base64_token=$(echo -n "${TOKEN}" | base64 | tr -d "\n")
           echo "::add-mask::${base64_token}"
           echo "token=${base64_token}" >> "${GITHUB_OUTPUT}"
-      - run: brew test-bot --only-formulae --root-url=https://ghcr.io/v2/gillisd/tap
+      - name: Detect changed formulae
+        id: detect
+        if: github.event_name == 'pull_request'
+        run: brew test-bot --only-formulae-detect
+
+      # test-bot refuses to build a HEAD-only formula (one with no stable url), so leave those out.
+      - name: Exclude HEAD-only formulae
+        id: testable
         if: github.event_name == 'pull_request'
         env:
+          TESTING_FORMULAE: ${{ steps.detect.outputs.testing_formulae }}
+        run: |
+          tap_dir="$(brew --repository "$GITHUB_REPOSITORY")"
+          testable=""
+          for name in $(tr ',' ' ' <<< "$TESTING_FORMULAE"); do
+            if grep -q '^  url ' "$tap_dir/Formula/${name##*/}.rb"; then
+              testable="${testable:+$testable,}$name"
+            else
+              echo "::notice::Not testing HEAD-only formula $name"
+            fi
+          done
+          echo "testing_formulae=$testable" >> "$GITHUB_OUTPUT"
+
+      - run: |
+          brew test-bot --only-formulae --root-url=https://ghcr.io/v2/gillisd/tap \
+            --testing-formulae="$TESTING_FORMULAE" \
+            --added-formulae="$ADDED_FORMULAE" \
+            --deleted-formulae="$DELETED_FORMULAE"
+        if: github.event_name == 'pull_request' && steps.testable.outputs.testing_formulae != ''
+        env:
           HOMEBREW_DOCKER_REGISTRY_TOKEN: ${{ steps.base64-encode.outputs.token }}
+          TESTING_FORMULAE: ${{ steps.testable.outputs.testing_formulae }}
+          ADDED_FORMULAE: ${{ steps.detect.outputs.added_formulae }}
+          DELETED_FORMULAE: ${{ steps.detect.outputs.deleted_formulae }}
 
       - name: Upload bottles as artifact
         if: always() && github.event_name == 'pull_request'

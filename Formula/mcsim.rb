@@ -8,6 +8,7 @@ class Mcsim < Formula
 
   depends_on "automake" => :build
   depends_on "help2man" => :build
+  depends_on "texinfo" => :test
   depends_on "gsl"
 
   # Fix -flat_namespace being used on Big Sur and later.
@@ -55,7 +56,7 @@ class Mcsim < Formula
     assert_path_exists testpath/"linear.c"
 
     # Info page must be registered in the info directory
-    dir_content = (HOMEBREW_PREFIX/"share/info/dir").read
-    assert_match "Mcsim", dir_content
+    info.glob("*.info").each { |page| system formula_opt_bin("texinfo")/"install-info", page, testpath/"dir" }
+    assert_match "Mcsim", (testpath/"dir").read
   end
 end

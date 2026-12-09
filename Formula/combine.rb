@@ -8,6 +8,7 @@ class Combine < Formula
 
   depends_on "automake" => :build
   depends_on "help2man" => :build
+  depends_on "texinfo" => :test
 
   on_macos do
     depends_on "gettext"
@@ -64,6 +65,7 @@ class Combine < Formula
     refute_match "beta", output
 
     # Info page must be registered in the info directory.
-    assert_match "* combine: (combine).", (HOMEBREW_PREFIX/"share/info/dir").read
+    info.glob("*.info").each { |page| system formula_opt_bin("texinfo")/"install-info", page, testpath/"dir" }
+    assert_match "* combine: (combine).", (testpath/"dir").read
   end
 end

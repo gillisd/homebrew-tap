@@ -7,6 +7,7 @@ class Proxyknife < Formula
   license "GPL-3.0-or-later"
 
   depends_on "automake" => :build
+  depends_on "texinfo" => :test
 
   on_macos do
     depends_on "gettext"
@@ -53,6 +54,7 @@ class Proxyknife < Formula
     assert_match "Usage", shell_output("#{bin}/proxyknife --help")
 
     # Info page must be registered (upstream pre-built .info has dir entries)
-    assert_match "proxyknife", (HOMEBREW_PREFIX/"share/info/dir").read
+    info.glob("*.info").each { |page| system formula_opt_bin("texinfo")/"install-info", page, testpath/"dir" }
+    assert_match "proxyknife", (testpath/"dir").read
   end
 end

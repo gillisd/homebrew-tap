@@ -7,6 +7,7 @@ class Pspp < Formula
   license "GPL-3.0-or-later"
 
   depends_on "automake" => :build
+  depends_on "pkgconf" => :build
   depends_on "python@3.13" => :build
   depends_on "texinfo" => :build
 

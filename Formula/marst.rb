@@ -8,7 +8,7 @@ class Marst < Formula
 
   depends_on "automake" => :build
   depends_on "help2man" => :build
-  depends_on "texinfo" => :build
+  depends_on "texinfo" => [:build, :test]
 
   def install
     # Replace outdated config.guess/config.sub (2012) that don't recognize modern archs
@@ -17,6 +17,10 @@ class Marst < Formula
       am_dir = Formula["automake"].opt_share/"automake-#{automake_version}"
       cp am_dir/fn, fn
     end
+
+    # Old libtool links dylibs with -flat_namespace on macOS
+    inreplace "configure", "${wl}-flat_namespace ${wl}-undefined ${wl}suppress",
+                           "${wl}-undefined ${wl}dynamic_lookup"
 
     system "./configure", *std_configure_args, "--disable-dependency-tracking"
     system "make", "install"
@@ -39,7 +43,7 @@ class Marst < Formula
     assert_match "Hello", output
 
     # Info page must be registered in the info directory
-    dir_content = (HOMEBREW_PREFIX/"share/info/dir").read
-    assert_match "marst", dir_content
+    info.glob("*.info").each { |page| system formula_opt_bin("texinfo")/"install-info", page, testpath/"dir" }
+    assert_match "marst", (testpath/"dir").read
   end
 end
