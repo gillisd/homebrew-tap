@@ -24,11 +24,12 @@ class Pspp < Formula
   end
 
   def install
+    automake_version = Formula["automake"].version.major_minor
     # Replace outdated config.guess (2018) that may not recognize modern archs
     %w[config.guess config.sub].each do |fn|
-      target = buildpath/"build-aux"/fn
-      am_dir = Formula["automake"].opt_share/"automake-#{Formula["automake"].version.major_minor}"
-      cp am_dir/fn, target
+      target = buildpath / "build-aux" / fn
+      am_dir = Formula["automake"].opt_share / "automake-#{automake_version}"
+      cp am_dir / fn, target
     end
 
     # CLI only — skip GTK GUI, PostgreSQL, and Perl module to minimize deps

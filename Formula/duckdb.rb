@@ -3,6 +3,15 @@ class Duckdb < Formula
   homepage "https://www.duckdb.org"
   license "MIT"
 
+  stable do
+    url "https://github.com/duckdb/duckdb.git", revision: "53d3003"
+    version "v2.0-cyanoptera"
+
+    resource "quack" do
+      url "https://github.com/duckdb/duckdb-quack.git", revision: "c19ca48"
+    end
+  end
+
   head do
     url "https://github.com/duckdb/duckdb.git", branch: "v2.0-cyanoptera"
 
@@ -18,12 +27,12 @@ class Duckdb < Formula
   # mysql_scanner (its build hardcodes vcpkg's include path), spatial (written against GDAL 3.8; Homebrew's
   # GDAL has a newer, incompatible VSI file API), odbc_scanner (a C-API extension built only as a
   # loadable module, so it cannot be linked in), and the test-only sqlsmith/test-utils.
-  # Linked extensions load in this order, and iceberg and glue autoload parquet (iceberg also avro)
-  # while loading, which tries to INSTALL it unless it has already loaded. So the built-in four come
+  # Linked extensions load in this order, and glue autoloads parquet while loading, which tries to
+  # INSTALL it unless it has already loaded. So the built-in four come
   # first; they are linked by default, but listing them here is what moves them to the front.
   LINKED_EXTENSIONS = %w[
     core_functions parquet json icu
-    autocomplete avro aws delta ducklake encodings excel fts glue httpfs iceberg inet
+    autocomplete avro aws delta ducklake encodings excel fts glue httpfs inet
     postgres_scanner quack sqlite_scanner tpcds tpch unity_catalog vss
   ].freeze
 
@@ -98,7 +107,9 @@ class Duckdb < Formula
     inreplace unity_catalog/"unity_catalog_extension.cpp", /^unique_ptr<SecretEntry> GetSecret\(/, "static \\0"
     inreplace unity_catalog/"storage/uc_schema_entry.cpp", /^bool CatalogTypeIsSupported\(/, "static \\0"
 
-    system "cmake", "--build", "build"
+    # Only the installed targets: the extensions link into them, and their loadable
+    # .duckdb_extension builds carry a metadata footer that breaks Homebrew's ad-hoc re-signing.
+    system "cmake", "--build", "build", "--target", "shell", "duckdb", "duckdb_static"
     system "cmake", "--install", "build"
 
     # The cli tool was renamed (0.1.8 -> 0.1.9)
