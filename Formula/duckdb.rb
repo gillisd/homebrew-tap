@@ -54,12 +54,26 @@ class Duckdb < Formula
     ENV["TARGET_CC"] = DevelopmentTools.locate(OS.mac? ? "clang" : "gcc").to_s
     if OS.linux?
       # On Linux delta points openssl-sys at vcpkg's OpenSSL; the target-prefixed variables win over it.
-      rust_target = "#{Hardware::CPU.arm? ? "aarch64" : "x86_64"}_unknown_linux_gnu".upcase
+      rust_arch = Hardware::CPU.arm? ? "AARCH64" : "X86_64"
+      rust_target = "#{rust_arch}_UNKNOWN_LINUX_GNU"
       ENV["#{rust_target}_OPENSSL_LIB_DIR"] = formula_opt_lib("openssl@3").to_s
       ENV["#{rust_target}_OPENSSL_INCLUDE_DIR"] = formula_opt_include("openssl@3").to_s
     end
 
-    write_vcpkg_only_cmake_packages
+    # avro finds jansson by vcpkg's CMake package name; Homebrew's jansson is built with autotools and
+    # ships no CMake package, so map it onto the installed library.
+    {
+      "jansson" => ["jansson::jansson", "jansson", "libjansson"],
+    }.each do |package, (target, formula, library)|
+      (buildpath/"cmake-packages/#{package}/#{package}Config.cmake").write <<~CMAKE
+        if(NOT TARGET #{target})
+          add_library(#{target} SHARED IMPORTED)
+          set_target_properties(#{target} PROPERTIES
+            IMPORTED_LOCATION "#{formula_opt_lib(formula)}/#{shared_library(library)}"
+            INTERFACE_INCLUDE_DIRECTORIES "#{formula_opt_include(formula)}")
+        endif()
+      CMAKE
+    end
 
     # postgres_scanner links libpq only into its loadable module, not the static target linked here.
     link_libpq = "-L#{formula_opt_lib("libpq")} -lpq"
@@ -104,23 +118,6 @@ class Duckdb < Formula
     # The cli tool was renamed (0.1.8 -> 0.1.9)
     # Create a symlink to not break compatibility
     bin.install_symlink bin/"duckdb" => "duckdb_cli"
-  end
-
-  # avro finds jansson by vcpkg's CMake package name; Homebrew's jansson is built with autotools and
-  # ships no CMake package, so map it onto the installed library.
-  def write_vcpkg_only_cmake_packages
-    {
-      "jansson" => ["jansson::jansson", "jansson", "libjansson"],
-    }.each do |package, (target, formula, library)|
-      (buildpath/"cmake-packages/#{package}/#{package}Config.cmake").write <<~CMAKE
-        if(NOT TARGET #{target})
-          add_library(#{target} SHARED IMPORTED)
-          set_target_properties(#{target} PROPERTIES
-            IMPORTED_LOCATION "#{formula_opt_lib(formula)}/#{shared_library(library)}"
-            INTERFACE_INCLUDE_DIRECTORIES "#{formula_opt_include(formula)}")
-        endif()
-      CMAKE
-    end
   end
 
   test do

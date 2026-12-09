@@ -22,8 +22,9 @@ class Cursynth < Formula
     # config.guess (2013) predates aarch64. AM_GNU_GETTEXT means
     # autoreconf would invoke autopoint, so copy files from automake.
     bundled_library_dirs = %w[mopo rtaudio/config rtmidi/config]
+    automake_version = Formula["automake"].version.major_minor
     %w[config.guess config.sub].each do |fn|
-      am_dir = Formula["automake"].opt_share/"automake-#{Formula["automake"].version.major_minor}"
+      am_dir = Formula["automake"].opt_share/"automake-#{automake_version}"
       cp am_dir/fn, fn
       bundled_library_dirs.each do |subdir|
         cp am_dir/fn, "#{subdir}/#{fn}" if File.exist?("#{subdir}/#{fn}")

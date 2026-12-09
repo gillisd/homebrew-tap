@@ -11,8 +11,9 @@ class Dap < Formula
 
   def install
     # Replace outdated config.guess/config.sub (2012) that don't recognize modern archs
+    automake_version = Formula["automake"].version.major_minor
     %w[config.guess config.sub].each do |fn|
-      am_dir = Formula["automake"].opt_share/"automake-#{Formula["automake"].version.major_minor}"
+      am_dir = Formula["automake"].opt_share/"automake-#{automake_version}"
       cp am_dir/fn, "build-aux/#{fn}"
     end
 

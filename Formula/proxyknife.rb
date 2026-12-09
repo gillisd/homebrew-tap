@@ -15,8 +15,9 @@ class Proxyknife < Formula
   def install
     # config.guess (2006) predates aarch64. AM_GNU_GETTEXT means
     # autoreconf would invoke autopoint, so copy files from automake.
+    automake_version = Formula["automake"].version.major_minor
     %w[config.guess config.sub].each do |fn|
-      am_dir = Formula["automake"].opt_share/"automake-#{Formula["automake"].version.major_minor}"
+      am_dir = Formula["automake"].opt_share/"automake-#{automake_version}"
       cp am_dir/fn, fn
     end
 

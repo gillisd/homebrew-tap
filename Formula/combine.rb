@@ -17,8 +17,9 @@ class Combine < Formula
     # The tarball's config.guess (2003) predates aarch64. We cannot use
     # autoreconf here because AM_GNU_GETTEXT in configure.ac would invoke
     # autopoint, which is not available. Copy fresh files from automake.
+    automake_version = Formula["automake"].version.major_minor
     %w[config.guess config.sub].each do |fn|
-      am_dir = Formula["automake"].opt_share/"automake-#{Formula["automake"].version.major_minor}"
+      am_dir = Formula["automake"].opt_share/"automake-#{automake_version}"
       cp am_dir/fn, fn
     end
 
